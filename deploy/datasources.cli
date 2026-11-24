@@ -1,0 +1,28 @@
+# Laboratorio: driver Oracle + datasources que esperan los persistence.xml de app-personas-be y app-catalogo-be.
+# Maven reemplaza ${...} al copiar este archivo a target/cli (contrasenas desde .oracle.env).
+# Repetible: si ya existen, se quitan y se vuelven a crear.
+
+if (outcome == success) of /subsystem=datasources/data-source=dsPersonas:read-resource
+  /subsystem=datasources/data-source=dsPersonas:remove
+end-if
+if (outcome == success) of /subsystem=datasources/data-source=dsCatalogo:read-resource
+  /subsystem=datasources/data-source=dsCatalogo:remove
+end-if
+
+# Driver JDBC 4: desplegado como JAR, WildFly lo registra con el nombre del archivo (ojdbc11.jar).
+deploy ${project.build.directory}/drivers/ojdbc11.jar --force
+
+data-source add --name=dsPersonas --jndi-name=java:/dsPersonas --driver-name=ojdbc11.jar \
+  --connection-url=${oracle.url} --user-name=APPPER --password=${APPPER_PW} \
+  --min-pool-size=1 --max-pool-size=10 --validate-on-match=true \
+  --valid-connection-checker-class-name=org.jboss.jca.adapters.jdbc.extensions.oracle.OracleValidConnectionChecker \
+  --exception-sorter-class-name=org.jboss.jca.adapters.jdbc.extensions.oracle.OracleExceptionSorter
+
+data-source add --name=dsCatalogo --jndi-name=java:/dsCatalogo --driver-name=ojdbc11.jar \
+  --connection-url=${oracle.url} --user-name=APPCAT --password=${APPCAT_PW} \
+  --min-pool-size=1 --max-pool-size=10 --validate-on-match=true \
+  --valid-connection-checker-class-name=org.jboss.jca.adapters.jdbc.extensions.oracle.OracleValidConnectionChecker \
+  --exception-sorter-class-name=org.jboss.jca.adapters.jdbc.extensions.oracle.OracleExceptionSorter
+
+/subsystem=datasources/data-source=dsPersonas:test-connection-in-pool
+/subsystem=datasources/data-source=dsCatalogo:test-connection-in-pool
