@@ -1,5 +1,40 @@
 # Laboratorio: WARs Java EE *legacy* en WildFly 26.1 + Oracle en Docker, desplegados con Maven
 
+> 🇬🇧 **English summary below** · 🇸🇻 Versión completa en español más abajo.
+
+## English summary
+
+**What this is:** a personal lab where I brought a set of **legacy Java EE applications** (two Spring 5
+REST APIs + two JSF/PrimeFaces frontends) back to life on a laptop, **without their source code**:
+only the compiled `.war` files and the database scripts.
+
+**Stack:** WildFly 26.1 · JDK 21 · Oracle Free 23 in Docker · Maven + `wildfly-maven-plugin` · Quarkus mocks · WSL2.
+
+**What I did**
+- Provisioned the Oracle driver and JNDI datasources **as code** (Maven + JBoss CLI). No hand-editing of `standalone.xml`, and no secrets in the repo.
+- Deployed four WARs one at a time, and diagnosed each failure from the server logs.
+- Replaced two **external services that only exist inside the institution's network** (a national ID
+  registry and a corporate login) with **Quarkus mocks that speak the same JSON contract**. I didn't patch the binaries; the frontends never notice that they are talking to a mock.
+
+**Engineering lessons** (detailed in Spanish below)
+1. `javax` vs `jakarta`: this is why it runs on WildFly 26.1 and not 27+.
+2. A Hibernate version bundled inside the WAR vs the one the server provides, and `hbm2ddl=validate` as a schema check.
+3. Identity columns + seed rows with explicit ids cause `ORA-00001`. The fix is to resync the sequence.
+4. Authorization rules are cached at startup, so you have to redeploy after changing them (that's how I got a redirect loop).
+5. Hard-coded absolute paths, and hand-exported SQL scripts that needed normalizing.
+
+**Deliberately excluded:** the third-party application artifacts (WARs, SQL, classes), which contain
+personal data, and the security findings, which were reported privately to the system's owner.
+
+| Folder | Contents |
+|---|---|
+| `mocks/rnpn-mock` | ID-registry mock (Quarkus) |
+| `mocks/loginmag-mock` | Corporate-login mock (Quarkus) |
+| `deploy/` | `pom.xml`, `wildfly.sh`, `datasources.cli` (placeholders, no secrets) |
+
+---
+
+
 Laboratorio personal, armado en una tarde, para **levantar y entender un conjunto de aplicaciones
 Java heredadas** (dos APIs REST con Spring 5 + dos frontends JSF/PrimeFaces) sin tener el código
 fuente: solo los `.war` compilados y los scripts de base de datos.
